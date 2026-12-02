@@ -1,15 +1,17 @@
 {
   "name": "foliant-library",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "lint": "eslint src --ignore-pattern src/vendor/**",
+    "lint": "eslint \"src/**/*.js\" --ignore-pattern \"src/vendor/**\" --max-warnings 0",
     "format": "prettier --write src --ignore-path .prettierignore",
-    "test": "node tests/mock-smoke.mjs"
+    "test": "node tests/mock-smoke.mjs",
+    "demo": "node scripts/build-demo.mjs",
+    "test:api": "node tests/api-client.mjs"
   },
   "devDependencies": {
     "vite": "^6.0.0",
