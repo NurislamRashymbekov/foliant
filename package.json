@@ -1,0 +1,23 @@
+{
+  "name": "foliant-library",
+  "version": "1.7.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "lint": "eslint src --ignore-pattern src/vendor/**",
+    "format": "prettier --write src --ignore-path .prettierignore",
+    "test": "node tests/mock-smoke.mjs"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0",
+    "eslint": "^9.0.0",
+    "prettier": "^3.0.0",
+    "globals": "^16.0.0"
+  },
+  "dependencies": {
+    "pdfjs-dist": "^4.10.38"
+  }
+}
