@@ -1,3 +1,4 @@
+import demoAccounts from './accounts.json' with { type: 'json' };
 import { daysFromNow, uid, today, storage } from '../utils/helpers.js';
 import { samplePdf } from './sample.js';
 import { readingGuide } from './reading.js';
@@ -218,9 +219,9 @@ const seed = () => ({
     {
       id: 's1',
       name: 'Айдана Токтосунова',
-      email: 'student@foliant.demo',
+      email: demoAccounts.student.email,
       group: 'ИТ-21',
-      password: 'Student123!',
+      password: demoAccounts.student.password,
       role: 'STUDENT',
       blocked: false,
     },
@@ -229,7 +230,7 @@ const seed = () => ({
       name: 'Бекжан Асанов',
       email: 'bekjan@foliant.demo',
       group: 'ИТ-22',
-      password: 'Student123!',
+      password: demoAccounts.student.password,
       role: 'STUDENT',
       blocked: false,
     },
@@ -238,7 +239,7 @@ const seed = () => ({
       name: 'Алина Осмонова',
       email: 'alina@foliant.demo',
       group: 'ЭК-11',
-      password: 'Student123!',
+      password: demoAccounts.student.password,
       role: 'STUDENT',
       blocked: true,
     },
@@ -337,7 +338,12 @@ const publicStudent = ({ password: _password, ...s }) => s;
 db.sessions ||= {};
 db.recovery ||= [];
 db.loginAttempts ||= {};
-const admin = { id: 'admin', name: 'Администратор', email: 'admin@foliant.demo', role: 'ADMIN' };
+const admin = {
+  id: 'admin',
+  name: 'Администратор',
+  email: demoAccounts.admin.email,
+  role: 'ADMIN',
+};
 const emailOf = (value) =>
   String(value ?? '')
     .trim()
@@ -418,7 +424,7 @@ export async function mockRequest(path, method = 'GET', body = {}) {
       error('Слишком много попыток. Повторите через 5 минут.', 429);
     if (!attempt || attempt.until <= now) attempt = { count: 0, until: now + 300000 };
     const u = account(email);
-    if (!u || password !== (u.role === 'ADMIN' ? 'Admin123!' : u.password)) {
+    if (!u || password !== (u.role === 'ADMIN' ? demoAccounts.admin.password : u.password)) {
       attempt.count++;
       db.loginAttempts[key] = attempt;
       save();

@@ -1,8 +1,8 @@
-import { request } from '../api/client.js';
+import { library } from '../api/library.js';
 import { heading, loanTable, field } from '../components/ui.js';
 import { esc, money } from '../utils/helpers.js';
 export async function profile() {
-  const p = await request('/profile');
+  const p = await library.profile();
   return `${heading('ЛИЧНЫЙ КАБИНЕТ', 'Мои книги', 'Здравствуйте, ' + esc(p.user.name) + '!')}<div class="stats"><div class="stat"><span class="stat-icon">▤</span><small>Книги на руках</small><strong>${p.loans.filter((l) => l.status !== 'RETURNED').length}</strong></div><div class="stat"><span class="stat-icon">◈</span><small>Текущие штрафы</small><strong>${money(p.fines)}</strong></div><div class="stat"><span class="stat-icon">✓</span><small>Прочитано / возвращено</small><strong>${p.loans.filter((l) => l.status === 'RETURNED').length}</strong></div></div><section class="panel"><h2>Активные выдачи</h2>${loanTable(
     p.loans.filter((l) => l.status !== 'RETURNED'),
     true,

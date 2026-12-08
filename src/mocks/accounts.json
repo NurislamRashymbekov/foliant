@@ -1,0 +1,4 @@
+{
+  "student": { "email": "student@foliant.demo", "password": "Student123!" },
+  "admin": { "email": "admin@foliant.demo", "password": "Admin123!" }
+}

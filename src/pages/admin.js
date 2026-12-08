@@ -1,11 +1,12 @@
-import { request, useMocks, availableBooks } from '../api/client.js';
+import { library, accounts } from '../api/library.js';
+import { useMocks, availableBooks } from '../api/client.js';
 import { heading, table, field, options, loanTable, link, cover } from '../components/ui.js';
 import { esc, money } from '../utils/helpers.js';
 export const adminFilters = { search: '', category: '', sort: 'new', page: 1 };
 export const action = (name, id, label, cls = 'outline') =>
   `<button class="btn small ${cls}" data-action="${name}" data-id="${esc(id)}">${label}</button>`;
 export async function dashboard() {
-  const [s, loans] = await Promise.all([request('/admin/stats'), request('/loans')]);
+  const [s, loans] = await Promise.all([library.stats(), library.loans()]);
   return `${heading('АДМИНИСТРИРОВАНИЕ', 'Обзор библиотеки', 'Основные показатели и последние выдачи.')}<div class="stats four">${[
     ['Всего книг', s.books, '▤'],
     ['Выдано сейчас', s.issued, '↔'],
@@ -22,8 +23,8 @@ export async function dashboard() {
 }
 export async function adminBookResults() {
   const [r, cats] = await Promise.all([
-    request('/books?' + new URLSearchParams({ ...adminFilters, size: 8 })),
-    request('/categories'),
+    library.books({ ...adminFilters, size: 8 }),
+    library.categories(),
   ]);
   return (
     table(
@@ -40,11 +41,11 @@ export async function adminBookResults() {
   );
 }
 export async function adminBooks() {
-  const cats = await request('/categories');
+  const cats = await library.categories();
   return `${heading('КАТАЛОГ', 'Управление книгами', 'Добавление, редактирование и QR-коды.')}<div class="filters"><label class="search"><span>⌕</span><input id="admin-search" aria-label="Поиск книг" placeholder="Поиск книг" value="${esc(adminFilters.search)}"></label><select id="admin-category" aria-label="Категория">${options(cats, adminFilters.category)}</select><select id="admin-sort" aria-label="Сортировка"><option value="new" ${adminFilters.sort === 'new' ? 'selected' : ''}>Сначала новые</option><option value="title" ${adminFilters.sort === 'title' ? 'selected' : ''}>По названию</option></select>${action('add-book', '', '+ Добавить книгу', 'primary')}</div><div class="panel" id="admin-book-results">${await adminBookResults()}</div>`;
 }
 export async function categories() {
-  const cats = await request('/categories');
+  const cats = await library.categories();
   return `${heading('КАТАЛОГ', 'Категории', 'Организация книжного фонда.')}<div class="section-head"><h2>Все категории</h2>${action('add-category', '', '+ Категория', 'primary')}</div><div class="panel">${table(
     ['Название', 'Действия'],
     cats.map((c) => [
@@ -54,7 +55,7 @@ export async function categories() {
   )}</div>`;
 }
 export async function students() {
-  const s = await request('/students');
+  const s = await library.students();
   return `${heading('ПОЛЬЗОВАТЕЛИ', 'Студенты', 'Управление аккаунтами и доступом.')}<div class="filters"><label class="search"><span>⌕</span><input id="student-search" aria-label="Поиск студентов" placeholder="ФИО, email или группа"></label>${action('add-student', '', '+ Добавить студента', 'primary')}${useMocks ? link('/admin/recovery', 'Восстановление доступа', 'btn outline') : ''}</div><section class="panel" id="student-results">${studentTable(s)}</section>`;
 }
 export const studentTable = (s) =>
@@ -69,7 +70,7 @@ export const studentTable = (s) =>
     ]),
   );
 export async function loans() {
-  const [l, s, b] = await Promise.all([request('/loans'), request('/students'), availableBooks()]);
+  const [l, s, b] = await Promise.all([library.loans(), library.students(), availableBooks()]);
   return `${heading('ОПЕРАЦИИ', 'Выдачи и возвраты', 'Управляйте выдачами, возвратами и штрафами.')}<form id="issue-form" class="panel"><h2>Выдать книгу</h2><div class="issue-grid"><label class="field">Студент<input name="studentName" list="student-list" placeholder="Введите имя" required autocomplete="off"><datalist id="student-list">${s
     .filter((x) => !x.blocked)
     .map((x) => `<option value="${esc(x.name + ' · ' + x.email)}" data-id="${esc(x.id)}"></option>`)
@@ -95,13 +96,13 @@ export async function loans() {
   )}</section>`;
 }
 export async function bookForm(id) {
-  const cats = await request('/categories'),
-    b = id ? await request('/books/' + id) : {};
+  const cats = await library.categories(),
+    b = id ? await library.book(id) : {};
   return `<form id="book-form" data-id="${esc(id || '')}">${field('Название', 'title', 'required', b.title)}${field('Автор', 'author', 'required', b.author)}<label class="field">Категория<select name="categoryId" required>${options(cats, b.categoryId, 'Выберите категорию')}</select><span class="error" data-error="categoryId"></span></label><label class="field">Описание<textarea name="description" required rows="3">${esc(b.description)}</textarea><span class="error" data-error="description"></span></label>${field('Количество копий', 'copies', 'type="number" min="1" required', b.copies || 1)}<label class="field">Обложка ${id ? '(необязательно)' : ''}<input type="file" name="cover" accept="image/png,image/jpeg,image/webp,image/gif" ${id ? '' : 'required'}><span class="error" data-error="cover"></span></label><label class="field">PDF ${id ? '(необязательно)' : ''}<input type="file" name="pdf" accept="application/pdf,.pdf" ${id ? '' : 'required'}><span class="error" data-error="pdf"></span></label><div class="form-message"></div><button class="btn primary" type="submit">Сохранить книгу</button></form>`;
 }
 
 export async function recoveryAdmin() {
-  const tickets = await request('/admin/recovery');
+  const tickets = await accounts.recoveryRequests();
   return `${heading('БЕЗОПАСНОСТЬ', 'Восстановление доступа', 'Демонстрационные заявки студентов. Перед выдачей кода проверьте личность студента лично.')}<section class="panel">${table(
     ['Студент', 'Email', 'Статус', 'Действия'],
     tickets.map((t) => [

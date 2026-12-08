@@ -1,35 +1,37 @@
-import { request, useMocks } from '../api/client.js';
+import demoAccounts from '../mocks/accounts.json' with { type: 'json' };
+import { library } from '../api/library.js';
+import { useMocks } from '../api/client.js';
 import { auth } from '../store/auth.js';
 import { link, cover, bookCard, empty, options, field, heading } from '../components/ui.js';
 import { esc, safeUrl } from '../utils/helpers.js';
 export const filters = { search: '', category: '', sort: 'new', page: 1 };
 export async function home() {
   const [result, cats, popular] = await Promise.all([
-    request('/books?size=4'),
-    request('/categories'),
-    request('/books?size=4&sort=popular'),
+    library.books({ size: 4 }),
+    library.categories(),
+    library.books({ size: 4, sort: 'popular' }),
   ]);
   return `<section class="hero"><div class="hero-copy"><div class="eyebrow"><span class="tiny-line"></span> ВАША БИБЛИОТЕКА · ВАШЕ ПРОСТРАНСТВО</div><h1>Откройте мир<br> <em>между строк.</em></h1><p>Учитесь, вдохновляйтесь и находите новые идеи. Книги, которые всегда под рукой — в библиотеке и онлайн.</p>${link('/books', 'Смотреть каталог <span>→</span>', 'btn cream')}<div class="hero-meta"><span>✳ &nbsp; Знания без границ</span><span class="hero-count"><strong>${result.total}</strong> книг в коллекции</span></div></div><div class="hero-art" aria-hidden="true"><div class="orbit o1"></div><div class="orbit o2"></div><div class="hero-book hb1"><b>ЧИТАТЬ<br>ЗНАЧИТ<br>ОТКРЫВАТЬ.</b><span>✳</span></div><div class="hero-book hb2"><b>МИР<br>ИДЕЙ</b><span>◉</span></div><div class="hero-book hb3"><b>folio.</b><span>01 — ∞</span></div></div></section><section class="section"><div class="section-head"><div><span class="eyebrow">СВЕЖЕЕ ПОПОЛНЕНИЕ</span><h2>Новые поступления</h2></div>${link('/books', 'Все книги →', 'text-link')}</div><div class="book-grid">${result.items.map((b) => bookCard(b, cats)).join('') || empty()}</div></section><section class="section"><div class="section-head"><div><span class="eyebrow">РЕКОМЕНДАЦИИ</span><h2>Популярное в библиотеке</h2></div></div><div class="book-grid">${popular.items.map((b) => bookCard(b, cats)).join('')}</div></section><section class="library-info"><div><span class="eyebrow">О БИБЛИОТЕКЕ</span><h2>Место для ваших открытий.</h2><p>Электронный каталог, чтение и выдача книг в едином пространстве.</p></div><div><strong>Контакты</strong><p>${esc(import.meta.env.VITE_LIBRARY_ADDRESS || 'Бишкек, ул. Библиотечная, 1 (демо)')}<br>${esc(import.meta.env.VITE_LIBRARY_HOURS || 'Пн–пт, 09:00–18:00')}<br>${esc(import.meta.env.VITE_LIBRARY_CONTACT || 'library@foliant.example')}</p></div></section>`;
 }
 export async function catalogResults() {
-  const params = new URLSearchParams({ ...filters, size: 8 });
-  const [res, cats] = await Promise.all([request('/books?' + params), request('/categories')]);
+  const params = { ...filters, size: 8 };
+  const [res, cats] = await Promise.all([library.books(params), library.categories()]);
   const pages = Math.max(1, Math.ceil(res.total / 8));
   return `<div class="result-line"><span>Коллекция / Каталог</span><strong>${res.total} книг</strong></div><div class="book-grid">${res.items.map((b) => bookCard(b, cats)).join('')}</div>${res.items.length ? '' : empty()}<div class="pagination">${Array.from({ length: pages }, (_, i) => `<button class="btn ${filters.page === i + 1 ? 'primary' : 'outline'} small" data-action="page" data-id="${i + 1}">${i + 1}</button>`).join('')}</div>`;
 }
 export async function catalog() {
-  const cats = await request('/categories');
+  const cats = await library.categories();
   return `${heading('КОЛЛЕКЦИЯ ФОЛИАНТА', 'Каталог книг', 'Найдите свою следующую книгу среди нашей коллекции.')}<div class="filters"><label class="search"><span>⌕</span><input aria-label="Поиск по названию и автору" id="book-search" placeholder="Название или автор" value="${esc(filters.search)}"></label><label class="sr-only" for="book-category">Категория</label><select id="book-category">${options(cats, filters.category)}</select><label class="sr-only" for="book-sort">Сортировка</label><select id="book-sort"><option value="new" ${filters.sort === 'new' ? 'selected' : ''}>Сначала новые</option><option value="title" ${filters.sort === 'title' ? 'selected' : ''}>По названию</option></select></div><div id="catalog-results">${await catalogResults()}</div>`;
 }
 export async function detail(id, qr = false) {
   const [b, cats] = await Promise.all([
-    request(qr ? '/books/qr/' + id : '/books/' + id),
-    request('/categories'),
+    qr ? library.bookByCode(id) : library.book(id),
+    library.categories(),
   ]);
   return `<div class="crumb">${link('/books', 'Каталог')} / ${esc(b.title)}</div><div class="detail-grid">${cover(b)}<section><span class="eyebrow">${esc(cats.find((c) => c.id === b.categoryId)?.name || 'Книга')}</span><h1>${esc(b.title)}</h1><p class="detail-author">${esc(b.author)}</p><div class="status ${b.available ? 'green' : 'red'}"><i></i>${b.available ? 'Доступно ' + b.available + ' из ' + b.copies + ' копий' : 'Нет свободных копий'}</div><h3>О книге</h3><p>${esc(b.description)}</p><div class="actions">${auth.user?.role === 'STUDENT' ? link('/books/' + b.id + '/read', 'Читать онлайн →', 'btn primary') : auth.user?.role === 'ADMIN' ? link('/admin/books', 'Управление книгами', 'btn primary') : link('/login', 'Войдите, чтобы читать онлайн', 'btn primary')}</div><small>Код книги: ${esc(b.code)}</small></section></div>`;
 }
 export async function reader(id) {
-  const [b, pdf] = await Promise.all([request('/books/' + id), request('/books/' + id + '/read')]);
+  const [b, pdf] = await Promise.all([library.book(id), library.reading(id)]);
   const guide = pdf?.kind === 'guide' ? pdf : null;
   const url = safeUrl(pdf?.url || '');
   const available = Boolean(url || guide);
@@ -51,5 +53,5 @@ export function login() {
 
 export function recovery(reset = false) {
   const params = authParams();
-  return `<section class="login-layout"><div class="login-intro"><span class="eyebrow">БЕЗОПАСНОСТЬ АККАУНТА</span><h1>Верните<br><em>доступ.</em></h1><p>Восстановление не позволяет войти без подтверждения личности.</p><div class="login-decoration">✳</div></div><form id="${reset ? 'reset-form' : 'forgot-form'}" class="panel form-panel"><span class="eyebrow">ВОССТАНОВЛЕНИЕ ДОСТУПА</span><h2>${reset ? 'Новый пароль' : 'Забыли пароль?'}</h2><p class="muted">${reset ? 'Введите полученный одноразовый код и придумайте новый пароль.' : useMocks ? 'Используйте email студента, зарегистрированного в библиотеке. В локальной демоверсии письма не отправляются: код выдаёт администратор.' : 'Введите email, привязанный к вашему аккаунту. Если восстановление доступно, на него придут инструкции.'}</p>${field('Email', 'email', 'type="email" required autocomplete="email" maxlength="254"', params.get('email') || '')}${useMocks && !reset ? `<div class="demo-box recovery-help"><strong>Проверить на тестовом аккаунте</strong><p>student@foliant.demo</p><button type="button" class="btn outline small" data-action="demo-recovery">Использовать тестовый email</button><small>Для своего email сначала создайте аккаунт в разделе «Студенты» под администратором.</small></div>` : ''}${reset ? field('Одноразовый код', 'code', 'required maxlength="256" autocomplete="one-time-code"', params.get('token') || '') + field('Новый пароль', 'newPassword', 'type="password" required minlength="8" maxlength="128" autocomplete="new-password"') + field('Повторите пароль', 'confirmPassword', 'type="password" required minlength="8" maxlength="128" autocomplete="new-password"') : ''}<button class="btn primary" type="submit">${reset ? 'Сохранить новый пароль' : 'Запросить восстановление'}</button><div class="form-message" role="alert"></div><div class="recovery-next" hidden></div>${!reset ? link('/reset-password', 'У меня уже есть код', 'text-link') : ''}${link('/login', '← Вернуться ко входу', 'text-link')}</form></section>`;
+  return `<section class="login-layout"><div class="login-intro"><span class="eyebrow">БЕЗОПАСНОСТЬ АККАУНТА</span><h1>Верните<br><em>доступ.</em></h1><p>Восстановление не позволяет войти без подтверждения личности.</p><div class="login-decoration">✳</div></div><form id="${reset ? 'reset-form' : 'forgot-form'}" class="panel form-panel"><span class="eyebrow">ВОССТАНОВЛЕНИЕ ДОСТУПА</span><h2>${reset ? 'Новый пароль' : 'Забыли пароль?'}</h2><p class="muted">${reset ? 'Введите полученный одноразовый код и придумайте новый пароль.' : useMocks ? 'Используйте email студента, зарегистрированного в библиотеке. В локальной демоверсии письма не отправляются: код выдаёт администратор.' : 'Введите email, привязанный к вашему аккаунту. Если восстановление доступно, на него придут инструкции.'}</p>${field('Email', 'email', 'type="email" required autocomplete="email" maxlength="254"', params.get('email') || '')}${useMocks && !reset ? `<div class="demo-box recovery-help"><strong>Проверить на тестовом аккаунте</strong><p>${esc(demoAccounts.student.email)}</p><button type="button" class="btn outline small" data-action="demo-recovery">Использовать тестовый email</button><small>Для своего email сначала создайте аккаунт в разделе «Студенты» под администратором.</small></div>` : ''}${reset ? field('Одноразовый код', 'code', 'required maxlength="256" autocomplete="one-time-code"', params.get('token') || '') + field('Новый пароль', 'newPassword', 'type="password" required minlength="8" maxlength="128" autocomplete="new-password"') + field('Повторите пароль', 'confirmPassword', 'type="password" required minlength="8" maxlength="128" autocomplete="new-password"') : ''}<button class="btn primary" type="submit">${reset ? 'Сохранить новый пароль' : 'Запросить восстановление'}</button><div class="form-message" role="alert"></div><div class="recovery-next" hidden></div>${!reset ? link('/reset-password', 'У меня уже есть код', 'text-link') : ''}${link('/login', '← Вернуться ко входу', 'text-link')}</form></section>`;
 }

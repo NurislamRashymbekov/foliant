@@ -1,6 +1,8 @@
+import demoAccounts from './mocks/accounts.json' with { type: 'json' };
+import { library, accounts } from './api/library.js';
 import { mountReader } from './components/reader.js';
 import { storage } from './utils/helpers.js';
-import { request, useMocks } from './api/client.js';
+import { useMocks } from './api/client.js';
 import { auth } from './store/auth.js';
 import { currentPath, navigate, href } from './routes/router.js';
 import { layout } from './layouts/layout.js';
@@ -152,7 +154,7 @@ async function updateResults(kind) {
     else {
       const q = document.querySelector('#student-search').value.toLowerCase();
       html = studentTable(
-        (await request('/students')).filter((s) =>
+        (await library.students()).filter((s) =>
           (s.name + ' ' + s.email + ' ' + s.group).toLowerCase().includes(q),
         ),
       );
@@ -199,7 +201,7 @@ document.addEventListener('click', async (e) => {
         break;
       case 'logout':
         try {
-          if (useMocks) await request('/auth/logout', 'POST');
+          if (useMocks) await accounts.logout();
         } finally {
           auth.clear();
         }
@@ -222,7 +224,7 @@ document.addEventListener('click', async (e) => {
         break;
       }
       case 'show-recovery': {
-        const t = (await request('/admin/recovery')).find((t) => t.id === id);
+        const t = (await accounts.recoveryRequests()).find((t) => t.id === id);
         if (!t?.code || t.blocked) throw new Error('Код недоступен');
         showRecoveryCode(t.code);
         break;
@@ -235,7 +237,7 @@ document.addEventListener('click', async (e) => {
         break;
       case 'demo-recovery': {
         const form = document.querySelector('#forgot-form');
-        form.elements.email.value = 'student@foliant.demo';
+        form.elements.email.value = demoAccounts.student.email;
         form.querySelector('.form-message').textContent = '';
         form.querySelector('.recovery-next').hidden = true;
         break;
@@ -245,9 +247,9 @@ document.addEventListener('click', async (e) => {
         if (!useMocks) break;
         const form = document.querySelector('#login-form');
         if (pendingForms.has(form)) break;
-        form.elements.email.value =
-          action === 'demo-admin' ? 'admin@foliant.demo' : 'student@foliant.demo';
-        form.elements.password.value = action === 'demo-admin' ? 'Admin123!' : 'Student123!';
+        const demo = action === 'demo-admin' ? demoAccounts.admin : demoAccounts.student;
+        form.elements.email.value = demo.email;
+        form.elements.password.value = demo.password;
         await submitForm(form);
         break;
       }
@@ -277,12 +279,12 @@ document.addEventListener('click', async (e) => {
         break;
       case 'delete-book':
         confirmAction('Удалить книгу?', 'Это действие нельзя отменить.', () =>
-          request('/books/' + id, 'DELETE'),
+          library.deleteBook(id),
         );
         break;
       case 'add-category':
       case 'edit-category': {
-        const cat = id ? (await request('/categories')).find((x) => x.id === id) : {};
+        const cat = id ? (await library.categories()).find((x) => x.id === id) : {};
         openModal(
           id ? 'Редактировать категорию' : 'Новая категория',
           `<form id="category-form" data-id="${esc(id)}">${field('Название', 'name', 'required', cat.name)}<button class="btn primary">Сохранить</button><div class="form-message"></div></form>`,
@@ -291,7 +293,7 @@ document.addEventListener('click', async (e) => {
       }
       case 'delete-category':
         confirmAction('Удалить категорию?', 'Категория будет удалена, если в ней нет книг.', () =>
-          request('/categories/' + id, 'DELETE'),
+          library.deleteCategory(id),
         );
         break;
       case 'add-student':
@@ -301,16 +303,16 @@ document.addEventListener('click', async (e) => {
         );
         break;
       case 'block': {
-        const s = (await request('/students')).find((x) => x.id === id);
+        const s = (await library.students()).find((x) => x.id === id);
         confirmAction(
           s.blocked ? 'Разблокировать студента?' : 'Заблокировать студента?',
           s.name,
-          () => request('/students/' + id, 'PUT', { blocked: !s.blocked }),
+          () => library.setBlocked(id, !s.blocked),
         );
         break;
       }
       case 'student-card': {
-        const s = await request('/students/' + id);
+        const s = await library.student(id);
         openModal(
           esc(s.user.name),
           `<p>${esc(s.user.email)} · ${esc(s.user.group)}</p><h3>Книги на руках</h3>${loanTable(
@@ -328,7 +330,7 @@ document.addEventListener('click', async (e) => {
           'Принять возврат?',
           'Книга будет отмечена как возвращённая. Штраф рассчитает сервер.',
           async () => {
-            const returned = await request('/loans/' + id + '/return', 'PUT');
+            const returned = await library.returnLoan(id);
             return returned?.fine != null
               ? 'Книга возвращена. Штраф: ' + money(returned.fine)
               : 'Книга возвращена. Сумма штрафа указана в истории возвратов.';
@@ -337,11 +339,11 @@ document.addEventListener('click', async (e) => {
         break;
       case 'pay':
         confirmAction('Подтвердить оплату?', 'Штраф будет отмечен как оплаченный.', () =>
-          request('/loans/' + id + '/pay', 'PUT'),
+          library.payFine(id),
         );
         break;
       case 'qr': {
-        const book = await request('/books/' + id),
+        const book = await library.book(id),
           url = new URL(href('/books/qr/' + book.code), location.href).href,
           svg = qrSvg(url);
         openModal(
@@ -457,7 +459,7 @@ async function submitForm(form) {
     if (form.id === 'forgot-form') {
       const next = form.querySelector('.recovery-next');
       next.hidden = true;
-      const result = await request('/auth/forgot-password', 'POST', { email: data.email });
+      const result = await accounts.forgotPassword({ email: data.email });
       message.textContent = useMocks
         ? result.status === 'CREATED'
           ? 'Заявка создана.'
@@ -468,7 +470,7 @@ async function submitForm(form) {
       message.classList.add('success-message');
       if (useMocks) {
         const email = encodeURIComponent(data.email);
-        next.innerHTML = `<strong>Что дальше?</strong><p>1. Войдите как администратор в этой же вкладке, откройте заявку и получите код после проверки личности.</p>${link('/login?email=admin%40foliant.demo&next=recovery', 'Перейти к администратору', 'btn outline small')}<p>2. Выйдите из аккаунта администратора и вернитесь сюда с кодом.</p>${link('/reset-password?email=' + email, 'Ввести полученный код', 'btn outline small')}`;
+        next.innerHTML = `<strong>Что дальше?</strong><p>1. Войдите как администратор в этой же вкладке, откройте заявку и получите код после проверки личности.</p>${link('/login?email=' + encodeURIComponent(demoAccounts.admin.email) + '&next=recovery', 'Перейти к администратору', 'btn outline small')}<p>2. Выйдите из аккаунта администратора и вернитесь сюда с кодом.</p>${link('/reset-password?email=' + email, 'Ввести полученный код', 'btn outline small')}`;
         next.hidden = false;
       }
       return;
@@ -476,7 +478,7 @@ async function submitForm(form) {
     if (form.id === 'reset-form') {
       if (data.newPassword !== data.confirmPassword)
         fieldError(form, 'confirmPassword', 'Пароли не совпадают');
-      await request('/auth/reset-password', 'POST', {
+      await accounts.resetPassword({
         email: data.email,
         code: data.code,
         newPassword: data.newPassword,
@@ -487,7 +489,7 @@ async function submitForm(form) {
       return;
     }
     if (form.id === 'approve-recovery-form') {
-      const result = await request('/admin/recovery/' + form.dataset.id, 'POST', {
+      const result = await accounts.approveRecovery(form.dataset.id, {
         identityVerified: form.elements.verified.checked,
       });
       await render();
@@ -495,7 +497,7 @@ async function submitForm(form) {
       return;
     }
     if (form.id === 'login-form') {
-      const res = await request('/auth/login', 'POST', data);
+      const res = await accounts.login(data);
       auth.set(res);
       toast('Вход выполнен');
       const params = new URLSearchParams(
@@ -513,7 +515,7 @@ async function submitForm(form) {
     if (form.id === 'password-form') {
       if (data.newPassword !== data.confirmPassword)
         fieldError(form, 'confirmPassword', 'Пароли не совпадают');
-      await request('/auth/password', 'POST', {
+      await accounts.changePassword({
         currentPassword: data.currentPassword,
         newPassword: data.newPassword,
       });
@@ -535,28 +537,23 @@ async function submitForm(form) {
         else delete data.cover;
         if (pdf.size) data.pdf = await readFile(pdf);
         else delete data.pdf;
-        await request('/books' + (id ? '/' + id : ''), id ? 'PUT' : 'POST', data);
+        await library.saveBook(id, data);
       } else {
         const body = new FormData(form);
         if (!cover.size) body.delete('cover');
         if (!pdf.size) body.delete('pdf');
-        await request('/books' + (id ? '/' + id : ''), id ? 'PUT' : 'POST', body);
+        await library.saveBook(id, body);
       }
       toast(id ? 'Книга обновлена' : 'Книга успешно добавлена');
     }
-    if (form.id === 'category-form')
-      await request(
-        '/categories' + (form.dataset.id ? '/' + form.dataset.id : ''),
-        form.dataset.id ? 'PUT' : 'POST',
-        data,
-      );
-    if (form.id === 'student-form') await request('/students', 'POST', data);
+    if (form.id === 'category-form') await library.saveCategory(form.dataset.id, data);
+    if (form.id === 'student-form') await library.createStudent(data);
     if (form.id === 'issue-form') {
       const option = [...document.querySelectorAll('#student-list option')].find(
         (x) => x.value === data.studentName,
       );
       if (!option) fieldError(form, 'studentName', 'Выберите студента из списка');
-      await request('/loans', 'POST', {
+      await library.issue({
         studentId: option.dataset.id,
         bookId: data.bookId,
         days: Number(data.days),
@@ -577,7 +574,7 @@ async function submitForm(form) {
 (async () => {
   if (storage.getItem('foliant-token')) {
     try {
-      auth.user = await request('/auth/me');
+      auth.user = await accounts.me();
     } catch {
       auth.clear();
     }
