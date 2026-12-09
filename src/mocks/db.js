@@ -2,9 +2,10 @@ import demoAccounts from './accounts.json' with { type: 'json' };
 import { daysFromNow, uid, today, storage } from '../utils/helpers.js';
 import { samplePdf } from './sample.js';
 import { readingGuide } from './reading.js';
+import { editionInfo, fullEdition } from './editions.js';
 const KEY = 'foliant-db-v1';
 const seed = () => ({
-  collectionVersion: 2,
+  collectionVersion: 3,
   categories: [
     { id: 'c1', name: 'Художественная литература' },
     { id: 'c2', name: 'Наука и технологии' },
@@ -202,6 +203,16 @@ const seed = () => ({
       4,
       4,
     ],
+    [
+      'b20',
+      'Пиковая дама',
+      'Александр Пушкин',
+      'c1',
+      'Три карты, один секрет и игрок, уверенный, что сумел обмануть случай. Повесть в шести главах с заключением.',
+      'rust',
+      4,
+      4,
+    ],
   ].map(([id, title, author, categoryId, description, color, copies, available], i) => ({
     id,
     title,
@@ -307,9 +318,9 @@ try {
 const save = () => storage.setItem(KEY, JSON.stringify(db));
 // Upgrade older local catalogs once, without resetting passwords, loans or edits.
 function upgradeCollection() {
-  if (db.collectionVersion === 2) return;
+  if (db.collectionVersion >= 3) return;
   const fresh = seed();
-  for (const b of fresh.books.slice(9)) {
+  for (const b of fresh.books.slice(db.collectionVersion === 2 ? 19 : 9)) {
     if (!db.books.some((old) => old.id === b.id || old.code === b.code)) {
       if (!db.categories.some((c) => c.id === b.categoryId)) {
         const c = fresh.categories.find((c) => c.id === b.categoryId);
@@ -318,7 +329,7 @@ function upgradeCollection() {
       db.books.push(b);
     }
   }
-  db.collectionVersion = 2;
+  db.collectionVersion = 3;
   save();
 }
 upgradeCollection();
@@ -333,7 +344,13 @@ const error = (message, status = 400) => {
   throw Object.assign(new Error(message), { status });
 };
 const find = (arr, id) => arr.find((x) => x.id === id) || error('Запись не найдена', 404);
-const publicBook = ({ pdf: _pdf, ...b }) => b;
+function readingInfo(b) {
+  if (b.pdf && b.pdf !== samplePdf) return { format: 'pdf', label: 'PDF' };
+  return (
+    editionInfo(b.id) || (readingGuide(b.id) ? { format: 'guide', label: 'Путеводитель' } : null)
+  );
+}
+const publicBook = ({ pdf, ...b }) => ({ ...b, reading: readingInfo({ ...b, pdf }) });
 const publicStudent = ({ password: _password, ...s }) => s;
 db.sessions ||= {};
 db.recovery ||= [];
@@ -544,6 +561,7 @@ export async function mockRequest(path, method = 'GET', body = {}) {
       const b = find(db.books, id);
       if (p[2] === 'read') {
         requireRole('STUDENT');
+        if ((!b.pdf || b.pdf === samplePdf) && editionInfo(b.id)) return fullEdition(b.id);
         return ((b.pdf === samplePdf || !b.pdf) && readingGuide(b.id)) || { url: b.pdf };
       }
       return publicBook(b);
@@ -555,6 +573,7 @@ export async function mockRequest(path, method = 'GET', body = {}) {
         (b.title + ' ' + b.author).toLowerCase().includes(term) &&
         (!q.get('category') || b.categoryId === q.get('category')),
     );
+    if (q.get('format')) items = items.filter((b) => readingInfo(b)?.format === q.get('format'));
     if (q.get('sort') === 'popular')
       items.sort(
         (a, b) =>

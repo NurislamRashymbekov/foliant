@@ -66,7 +66,7 @@ async function render() {
     return;
   }
   app.innerHTML = layout('<div class="loading"><span></span> Загружаем…</div>', path);
-  let html;
+  let html, guide;
   try {
     if (
       (path.startsWith('/admin') && u.role !== 'ADMIN') ||
@@ -87,7 +87,8 @@ async function render() {
     else if (path === '/admin/recovery' && useMocks) html = await recoveryAdmin();
     else if (path === '/admin/loans') html = await loans();
     else if (/^\/books\/qr\/[^/]+$/.test(path)) html = await detail(path.split('/')[3], true);
-    else if (/^\/books\/[^/]+\/read$/.test(path)) html = await reader(path.split('/')[2]);
+    else if (/^\/books\/[^/]+\/read$/.test(path))
+      ({ html, guide } = await reader(path.split('/')[2]));
     else if (/^\/books\/[^/]+$/.test(path)) html = await detail(path.split('/')[2]);
     else html = errorPage(404);
   } catch (e) {
@@ -98,7 +99,7 @@ async function render() {
   }
   if (id === renderId) {
     app.innerHTML = layout(html, path);
-    disposeReader = mountReader(app.querySelector('.reader-shell'));
+    disposeReader = mountReader(app.querySelector('.reader-shell'), guide);
     window.scrollTo(0, 0);
   }
 }
@@ -188,6 +189,8 @@ document.addEventListener('click', async (e) => {
   const a = e.target.closest('[data-route]');
   if (a && !e.ctrlKey && !e.metaKey) {
     e.preventDefault();
+    if (a.classList.contains('all-books'))
+      Object.assign(filters, { search: '', category: '', format: '', page: 1 });
     navigate(a.dataset.route);
     return;
   }
@@ -197,7 +200,10 @@ document.addEventListener('click', async (e) => {
   try {
     switch (action) {
       case 'menu':
-        document.querySelector('#top-nav').classList.toggle('open');
+        b.setAttribute(
+          'aria-expanded',
+          document.querySelector('#top-nav').classList.toggle('open'),
+        );
         break;
       case 'logout':
         try {
@@ -389,6 +395,7 @@ document.addEventListener('input', (e) => {
 document.addEventListener('change', (e) => {
   const map = {
     'book-category': [filters, 'category', 'catalog'],
+    'book-format': [filters, 'format', 'catalog'],
     'book-sort': [filters, 'sort', 'catalog'],
     'admin-category': [adminFilters, 'category', 'admin'],
     'admin-sort': [adminFilters, 'sort', 'admin'],
@@ -441,6 +448,16 @@ document.addEventListener('submit', (e) => {
 });
 async function submitForm(form) {
   if (pendingForms.has(form) || !form.reportValidity()) return;
+  if (form.id === 'home-search') {
+    Object.assign(filters, {
+      search: form.elements.query.value.trim(),
+      category: '',
+      format: '',
+      page: 1,
+    });
+    navigate('/books');
+    return;
+  }
   pendingForms.add(form);
   const button = form.querySelector('[type="submit"],button:not([type])'),
     message = form.querySelector('.form-message'),

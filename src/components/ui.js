@@ -24,14 +24,42 @@ const motifs = [
   '<path d="M15 34q24-9 45 12 21-21 45-12v55q-24-9-45 12-21-21-45-12zM60 46v55M25 48l22 7M73 55l22-7"/>',
   '<circle cx="60" cy="60" r="43"/><ellipse cx="60" cy="60" rx="20" ry="43"/><path d="M17 60h86M25 39h70M25 81h70M60 3v114"/>',
 ];
-export const cover = (b) => {
-  const i = Math.max(0, Number(String(b.id).replace(/^b/, '')) - 1) || 0;
-  return `<div class="book-cover ${esc(b.color || 'forest')}">${b.cover && safeUrl(b.cover) ? `<img src="${safeUrl(b.cover)}" alt="Обложка ${esc(b.title)}">` : `<span class="cover-imprint">ФОЛИАНТ <b>№ ${String(i + 1).padStart(2, '0')}</b></span><span class="cover-title">${esc(b.title)}</span><svg class="cover-art" viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${motifs[i % motifs.length]}</svg><span class="cover-author">${esc(b.author)}</span>`}</div>`;
-};
+const artwork = import.meta.glob('../assets/b*.webp', { eager: true, import: 'default' });
+export function cover(b) {
+  const color = esc(b.color || 'forest');
+  const uploaded = b.cover && safeUrl(b.cover);
+  if (uploaded)
+    return `<div class="book-cover ${color}"><img src="${uploaded}" alt="Обложка ${esc(b.title)}"></div>`;
+  const photo = artwork['../assets/' + b.id + '.webp'];
+  const index = Math.max(0, Number(String(b.id).replace(/^b/, '')) - 1) || 0;
+  const illustration = photo
+    ? `<img class="cover-photo" alt="" src="${photo}" loading="lazy">`
+    : `<svg class="cover-art" viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${motifs[index % motifs.length]}</svg>`;
+  return `<div class="book-cover ${color} ${photo ? 'illustrated' : ''}" data-cover="${esc(b.id)}">
+    <span class="cover-author">${esc(b.author)}</span>
+    <span class="cover-title">${esc(b.title)}</span>
+    ${illustration}
+  </div>`;
+}
 export const empty = (message = 'По вашему запросу ничего не найдено') =>
   `<div class="empty"><span>◇</span><p>${esc(message)}</p></div>`;
-export const bookCard = (b, cats) =>
-  `<article class="book-card">${link('/books/' + b.id, `<div class="cover-stage">${cover(b)}<span class="cover-open" aria-hidden="true">↗</span></div>`, 'cover-link')}<div class="book-info"><small>${esc(cats.find((c) => c.id === b.categoryId)?.name || 'Книга')}</small>${link('/books/' + b.id, esc(b.title), 'book-title')}<p>${esc(b.author)}</p><div class="card-bottom"><span class="status ${b.available ? 'green' : 'red'}"><i></i>${b.available ? 'В наличии · ' + b.available : 'Нет в наличии'}</span>${link('/books/' + b.id, 'Подробнее <span aria-hidden="true">→</span>', 'card-more')}</div></div></article>`;
+export function bookCard(b, cats, complete = false) {
+  const path = '/books/' + b.id;
+  const format = b.reading
+    ? [b.reading.label, b.reading.language].filter(Boolean).join(' · ')
+    : cats.find((c) => c.id === b.categoryId)?.name;
+  return `<article class="book-card">
+    ${link(path, `<div class="cover-stage">${cover(b)}</div>`, complete ? 'cover-link shelf-book' : 'cover-link')}
+    <div class="book-info">
+      ${link(path, esc(b.title), 'book-title')}
+      <p>${esc(b.author)}</p>
+      <div class="card-bottom">
+        <span class="format-tag">${esc(format || 'Книга')}</span>
+        <span class="status ${b.available ? 'green' : 'red'}"><i></i>${b.available ? 'В наличии · ' + b.available : 'Нет в наличии'}</span>
+      </div>
+    </div>
+  </article>`;
+}
 export const options = (items, selected = '', placeholder = 'Все категории') =>
   `<option value="">${esc(placeholder)}</option>` +
   items

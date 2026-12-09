@@ -4,10 +4,9 @@ import { loadPdfDocument } from '../vendor/pdf-engine.js';
 import { storage } from '../utils/helpers.js';
 import { auth } from '../store/auth.js';
 
-export function mountReader(root) {
+export function mountReader(root, guide = null) {
   if (!root) return () => {};
   const url = root.dataset.pdf,
-    guide = root.dataset.guide ? JSON.parse(root.dataset.guide) : null,
     demo = url === samplePdf;
   const paper = root.querySelector('.reader-paper'),
     viewport = root.querySelector('.reader-viewport'),
@@ -20,6 +19,10 @@ export function mountReader(root) {
     minus = root.querySelector('[data-reader="out"]'),
     plus = root.querySelector('[data-reader="in"]'),
     fit = root.querySelector('[data-reader="fit"]');
+  const toc = root.querySelector('.reader-toc');
+  const progress = root.querySelector('progress');
+  const back = root.querySelector('[data-reader="back"]'),
+    forward = root.querySelector('[data-reader="forward"]');
   const key = 'foliant-reading:' + auth.user?.id + ':' + root.dataset.book;
   let pdf = null,
     total = 0,
@@ -40,8 +43,18 @@ export function mountReader(root) {
     minus.disabled = !total || zoom <= 50;
     plus.disabled = !total || zoom >= 200;
     fit.disabled = !total;
+    back.disabled = prev.disabled;
+    forward.disabled = next.disabled;
+    progress.max = total || 1;
+    progress.value = total ? page : 0;
+    root.querySelector('.bottom-count').textContent = total ? page + ' / ' + total : '';
+    if (toc && total) {
+      const current = [...toc.options].reverse().find((option) => Number(option.value) <= page);
+      if (current) toc.value = current.value;
+    }
   }
   function resize() {
+    if (guide) return;
     paper.style.width =
       Math.round((Math.min(760, Math.max(220, viewport.clientWidth - 32)) * zoom) / 100) + 'px';
   }
@@ -65,13 +78,30 @@ export function mountReader(root) {
       article.style.setProperty('--reading-zoom', String(zoom / 100));
       const meta = document.createElement('div');
       meta.className = 'reader-kicker';
-      meta.textContent = guide.label + ' · ' + page + ' / ' + total;
+      if (guide.language === 'English') article.lang = 'en';
+      meta.textContent = 'Страница ' + page + ' / ' + total;
       const title = document.createElement('h2');
       title.textContent = heading;
       article.append(meta, title);
+      let epigraph;
       for (const text of paragraphs) {
-        const p = document.createElement('p');
-        p.textContent = text;
+        if (text.startsWith('epigraph:')) {
+          if (!epigraph) {
+            epigraph = document.createElement('details');
+            epigraph.className = 'reader-epigraph';
+            const summary = document.createElement('summary');
+            summary.textContent = 'Эпиграф';
+            epigraph.append(summary);
+            article.append(epigraph);
+          }
+          const quote = document.createElement('blockquote');
+          quote.textContent = text.slice('epigraph:'.length);
+          epigraph.append(quote);
+          continue;
+        }
+        const isCode = text.startsWith('code:');
+        const p = document.createElement(isCode ? 'pre' : 'p');
+        p.textContent = isCode ? text.slice(5) : text;
         article.append(p);
       }
       const foot = document.createElement('footer');
@@ -124,6 +154,7 @@ export function mountReader(root) {
     page = Math.max(1, Math.min(total, Math.round(Number(n) || 1)));
     viewport.scrollTop = 0;
     void draw();
+    if (root.getBoundingClientRect().top < 0) root.scrollIntoView({ block: 'start' });
   }
   function scale(n) {
     if (!total) return;
@@ -134,9 +165,11 @@ export function mountReader(root) {
   }
   root.addEventListener('click', (e) => {
     switch (e.target.closest('[data-reader]')?.dataset.reader) {
+      case 'back':
       case 'prev':
         go(page - 1);
         break;
+      case 'forward':
       case 'next':
         go(page + 1);
         break;
@@ -151,6 +184,7 @@ export function mountReader(root) {
         break;
     }
   });
+  toc?.addEventListener('change', () => go(toc.value));
   input.addEventListener('change', () => go(input.value));
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
@@ -177,7 +211,7 @@ export function mountReader(root) {
         total = pdf.numPages;
       }
       if (!alive()) return;
-      page = Math.max(1, Math.min(total, Number(storage.getItem(key)) || 1));
+      page = Math.max(1, Math.min(total, Math.floor(Number(storage.getItem(key))) || 1));
       await draw();
     } catch {
       if (!alive()) return;

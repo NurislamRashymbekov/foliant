@@ -1,3 +1,4 @@
+import { workshops } from './workshops.js';
 // Original editorial reading guides, not excerpts or substitutes for the books.
 const guides = {
   b1: [
@@ -338,7 +339,7 @@ export function readingGuide(id) {
   return guides[id]
     ? {
         kind: 'guide',
-        pages: guides[id],
+        pages: workshops[id] ? [...guides[id], workshops[id]] : guides[id],
         sources: sources[id] || [],
         label:
           id === 'b8' || id === 'b7'

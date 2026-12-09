@@ -22,7 +22,11 @@ const htmlSafeScript = script
     (c) => '\\x' + c.charCodeAt(0).toString(16).padStart(2, '0'),
   )
   .replace(/<\/script/gi, '<\\/script');
-const css = await readFile('src/style.css', 'utf8');
+let css = await readFile('src/style.css', 'utf8');
+for (const [path] of css.matchAll(/\.\/assets\/[a-z-]+\.woff2/g)) {
+  const font = await readFile('src/' + path);
+  css = css.replace(path, 'data:font/woff2;base64,' + font.toString('base64'));
+}
 const html = (await readFile('index.html', 'utf8'))
   .replace('<html lang="ru">', '<html lang="ru" data-demo="true">')
   .replace(/<link\b[^>]*href="\/src\/style\.css"[^>]*>/, () => '<style>' + css + '</style>')
