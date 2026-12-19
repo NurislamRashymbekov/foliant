@@ -41,7 +41,10 @@ function Route({ path, params }) {
   if ((admin && user.role !== 'ADMIN') || (student && user.role !== 'STUDENT') || path === '/403')
     return <ErrorPage code={403} />;
   if (authPages.includes(path)) {
-    if (user) return <Redirect to={user.role === 'ADMIN' ? '/admin' : '/profile'} />;
+    if (user) {
+      const adminPath = useMocks && params.get('next') === 'recovery' ? '/admin/recovery' : '/admin';
+      return <Redirect to={user.role === 'ADMIN' ? adminPath : '/profile'} />;
+    }
     return path === '/login' ? (
       <Login params={params} />
     ) : (

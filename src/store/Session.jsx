@@ -15,10 +15,9 @@ export function SessionProvider({ children }) {
     setUser(null);
     navigate(path);
   }, []);
-  function signIn(result, path) {
+  function signIn(result) {
     auth.set(result);
     setUser(result.user);
-    navigate(path);
     toast('Вход выполнен');
   }
   useEffect(() => {

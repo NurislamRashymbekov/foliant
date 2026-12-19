@@ -32,8 +32,7 @@ export function Login({ params }) {
   const [reset, setReset] = useState(false);
   async function login(data) {
     const result = await accounts.login(data);
-    const adminPath = useMocks && params.get('next') === 'recovery' ? '/admin/recovery' : '/admin';
-    signIn(result, result.user.role === 'ADMIN' ? adminPath : '/profile');
+    signIn(result);
   }
   async function resetDemo() {
     const mod = await import('../mocks/db.js');
