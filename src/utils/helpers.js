@@ -1,8 +1,3 @@
-export const esc = (s = '') =>
-  String(s ?? '').replace(
-    /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
-  );
 export const date = (s) => (s ? new Date(s + 'T12:00:00').toLocaleDateString('ru-RU') : '—');
 export const money = (n) => `${Number(n || 0).toLocaleString('ru-RU')} сом`;
 export const today = () => new Date().toISOString().slice(0, 10);
@@ -25,7 +20,7 @@ export const safeUrl = (url = '') =>
   /^(https?:\/\/|data:image\/(png|jpeg|webp|gif);base64,|data:application\/pdf;base64,|\/[^/]|blob:)/i.test(
     url,
   )
-    ? esc(url)
+    ? url
     : '';
 
 // Storage may be disabled in embedded previews. Keep the current tab usable.

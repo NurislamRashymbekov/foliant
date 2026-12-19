@@ -3,14 +3,16 @@ import { build } from 'vite';
 
 const result = await build({
   configFile: false,
+  esbuild: { jsx: 'automatic' },
   define: {
+    'process.env.NODE_ENV': JSON.stringify('production'),
     'import.meta.env.VITE_USE_MOCKS': '"true"',
     'import.meta.env.VITE_OFFLINE': '"true"',
   },
   build: {
     write: false,
     target: 'es2022',
-    lib: { entry: 'src/main.js', name: 'Foliant', formats: ['iife'] },
+    lib: { entry: 'src/main.jsx', name: 'Foliant', formats: ['iife'] },
     rollupOptions: { output: { inlineDynamicImports: true } },
   },
 });
@@ -31,7 +33,7 @@ const html = (await readFile('index.html', 'utf8'))
   .replace('<html lang="ru">', '<html lang="ru" data-demo="true">')
   .replace(/<link\b[^>]*href="\/src\/style\.css"[^>]*>/, () => '<style>' + css + '</style>')
   .replace(
-    /<script type="module" src="\/src\/main\.js"><\/script>/,
+    /<script type="module" src="\/src\/main\.jsx"><\/script>/,
     () => '<script>' + htmlSafeScript + '</script>',
   );
 await writeFile('demo.html', html);

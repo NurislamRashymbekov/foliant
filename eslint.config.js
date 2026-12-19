@@ -1,2 +1,18 @@
 import globals from 'globals';
-export default [{files:['src/**/*.js'],ignores:['src/vendor/**'],languageOptions:{globals:globals.browser},rules:{'no-undef':'error','no-unused-vars':['warn',{argsIgnorePattern:'^_'}]}}];
+import react from 'eslint-plugin-react';
+import hooks from 'eslint-plugin-react-hooks';
+export default [
+  { ignores: ['src/vendor/**'] },
+  {
+    files: ['src/**/*.{js,jsx}'],
+    languageOptions: { globals: globals.browser, parserOptions: { ecmaFeatures: { jsx: true } } },
+    plugins: { react, 'react-hooks': hooks },
+    rules: {
+      ...hooks.configs.recommended.rules,
+      'react/jsx-uses-vars': 'error',
+      'react/jsx-no-undef': 'error',
+      'no-undef': 'error',
+      'no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+    },
+  },
+];
