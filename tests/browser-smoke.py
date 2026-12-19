@@ -7,6 +7,8 @@ with sync_playwright() as p:
  for sandbox in [True,False]:
   page=b.new_page(viewport={'width':713,'height':900});page.set_default_timeout(5000);errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
   if sandbox:
+   page.route("https://preview.test/", lambda route: route.fulfill(content_type="text/html", body="<!doctype html><title>Preview</title>"))
+   page.goto("https://preview.test/")
    page.set_content('<iframe sandbox="allow-scripts" style="width:100%;height:850px"></iframe>');page.locator('iframe').evaluate('(f,h)=>f.srcdoc=h',html);f=page.frame_locator('iframe')
   else: page.set_content(html);f=page
   def click(selector): f.locator(selector).click()

@@ -8,6 +8,8 @@ with sync_playwright() as p:
  for width,sandbox in [(713,True),(390,True),(1440,False)]:
   pg=b.new_page(viewport={'width':width,'height':920});pg.set_default_timeout(6000);errors=[];pg.on('pageerror',lambda e:errors.append(str(e)))
   if sandbox:
+   pg.route("https://preview.test/", lambda route: route.fulfill(content_type="text/html", body="<!doctype html><title>Preview</title>"))
+   pg.goto("https://preview.test/")
    pg.set_content('<iframe sandbox="allow-scripts" style="width:100%;height:900px;border:0"></iframe>');pg.locator('iframe').evaluate('(f,h)=>f.srcdoc=h',html);f=pg.frame_locator('iframe')
   else:
    pg.set_content(html);f=pg
