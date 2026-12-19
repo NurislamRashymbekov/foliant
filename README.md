@@ -1,4 +1,8 @@
-# Фолиант
+# Фолиант — онлайн-библиотека на React
+
+[![React 18](https://img.shields.io/badge/React-18-61DAFB?style=for-the-badge&logo=react&logoColor=61DAFB&labelColor=20232A)](src/main.jsx) [![Vite 6](https://img.shields.io/badge/Vite-6-646CFF?style=for-the-badge&logo=vite&logoColor=white)](vite.config.js)
+
+[Открыть библиотеку](https://foliant-gray.vercel.app/) · [Точка входа React](src/main.jsx) · [Компоненты страниц](src/pages/)
 
 Адаптивный интерфейс онлайн-библиотеки на русском языке. Каталог открыт гостям. Студенты читают книги и следят за сроками возврата. Библиотекарь регистрирует студентов, ведёт фонд и принимает возвраты. Стек проекта — React 18, JSX, Vite, CSS, Fetch API и PDF.js.
 
