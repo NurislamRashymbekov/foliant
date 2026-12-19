@@ -31,6 +31,7 @@ jobs:
           path: dist
   deploy:
     needs: build
+    if: github.event_name == 'workflow_dispatch' || github.event.repository.has_pages == true
     runs-on: ubuntu-latest
     permissions:
       pages: write
